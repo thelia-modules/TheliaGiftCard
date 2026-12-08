@@ -71,8 +71,30 @@ class OrderAfterPayListener implements EventSubscriberInterface
         }
 
         $order
+            ->setPostageTax((string) self::restoredPostageTax(
+                (float) $order->getPostage(),
+                (float) $order->getPostageTax(),
+                (float) $postage,
+            ))
             ->setPostage($postage)
             ->save();
+    }
+
+    /**
+     * The postage is stored tax included: the tax of the restored postage is the tax the order carries,
+     * scaled to the restored amount, so that postage - postage_tax never goes negative.
+     */
+    public static function restoredPostageTax(float $currentPostage, float $currentPostageTax, float $restoredPostage): float
+    {
+        if ($restoredPostage <= 0.0) {
+            return 0.0;
+        }
+
+        if ($currentPostage <= 0.0) {
+            return $currentPostageTax;
+        }
+
+        return round($currentPostageTax * $restoredPostage / $currentPostage, 6);
     }
 
     /**

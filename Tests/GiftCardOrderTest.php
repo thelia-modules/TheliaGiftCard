@@ -183,6 +183,36 @@ final class GiftCardOrderTest extends GiftCardTestCase
         self::assertSame(5.0, (float) $order->getPostage(), 'The postage of a row given back is not put back on the order.');
     }
 
+    public function testRestoringAPostageOfZeroClearsItsTax(): void
+    {
+        $order = $this->createFixtureFactory()->order(null, ['statusCode' => OrderStatus::CODE_PAID, 'postage' => 12, 'postageTax' => 2]);
+        $giftCard = $this->giftCard(['amount' => '50']);
+        (new GiftCardOrder())->setGiftCardId($giftCard->getId())->setOrderId($order->getId())->setSpendAmount('12.5')->setInitialPostage('0')->save();
+
+        $event = new OrderEvent($order);
+        $event->setPlacedOrder($order);
+        $this->orderAfterPayListener()->onOrderAfterPayGiftCard($event);
+
+        self::assertSame(0.0, (float) $order->getPostage());
+        self::assertSame(0.0, (float) $order->getPostageTax());
+        self::assertSame(0.0, (float) $order->getUntaxedPostage(), 'A postage of 0 must not leave a negative untaxed postage.');
+    }
+
+    public function testRestoringAPostageKeepsItsTaxIncludedShare(): void
+    {
+        $order = $this->createFixtureFactory()->order(null, ['statusCode' => OrderStatus::CODE_PAID, 'postage' => 12, 'postageTax' => 2]);
+        $giftCard = $this->giftCard(['amount' => '50']);
+        (new GiftCardOrder())->setGiftCardId($giftCard->getId())->setOrderId($order->getId())->setSpendAmount('12.5')->setInitialPostage('12')->save();
+
+        $event = new OrderEvent($order);
+        $event->setPlacedOrder($order);
+        $this->orderAfterPayListener()->onOrderAfterPayGiftCard($event);
+
+        self::assertSame(12.0, (float) $order->getPostage());
+        self::assertSame(2.0, (float) $order->getPostageTax());
+        self::assertSame(10.0, (float) $order->getUntaxedPostage());
+    }
+
     public function testTheCreditOfACancelledOrderNeverRollsBackTheTransactionOfTheCaller(): void
     {
         $order = $this->createFixtureFactory()->order(null, ['statusCode' => OrderStatus::CODE_PAID]);

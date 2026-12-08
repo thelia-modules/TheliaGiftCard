@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.3
+
+### Fixed
+
+- Restoring the postage after a payment by card left the postage tax of the order untouched, so a restored postage of 0 left a negative untaxed postage. The tax is now restored with the postage (#7). `GiftCardOrderTest::testRestoringAPostageOfZeroClearsItsTax` covers it.
+
 ## 3.6.2
 
 ### Fixed
